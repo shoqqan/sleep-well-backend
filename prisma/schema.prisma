@@ -1,0 +1,91 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum SleepStage {
+  BRIGHT
+  DIM
+  TOO_EARLY
+}
+
+model User {
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique
+  passwordHash     String
+  name             String
+  birthYear        Int?
+  /// Sleep goal in minutes (default 8h)
+  sleepGoalMinutes Int       @default(480)
+  /// Bedtime as minutes from midnight (default 23:00)
+  bedtimeMinutes   Int       @default(1380)
+  /// Wake-up time as minutes from midnight (default 07:00)
+  wakeMinutes      Int       @default(420)
+  /// IANA time zone of the user, e.g. Asia/Almaty
+  timezone         String    @default("Asia/Almaty")
+  coins            Int       @default(0)
+  currentStreak    Int       @default(0)
+  bestStreak       Int       @default(0)
+  /// Night of the last BRIGHT session that extended the streak
+  lastStreakNight  DateTime? @db.Date
+  activeSkyItemId  String?   @db.Uuid
+  onboardedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  activeSkyItem SkyItem?       @relation("ActiveSkyItem", fields: [activeSkyItemId], references: [id], onDelete: SetNull)
+  sessions      SleepSession[]
+  ownedItems    UserSkyItem[]
+}
+
+model SleepSession {
+  id              String      @id @default(uuid()) @db.Uuid
+  userId          String      @db.Uuid
+  startedAt       DateTime
+  endedAt         DateTime?
+  durationMinutes Int?
+  /// Local calendar date the night belongs to (startedAt - 12h in user's time zone)
+  nightDate       DateTime?   @db.Date
+  stage           SleepStage?
+  coinsEarned     Int         @default(0)
+  skyItemId       String?     @db.Uuid
+  createdAt       DateTime    @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skyItem SkyItem? @relation(fields: [skyItemId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startedAt])
+  @@index([userId, nightDate])
+}
+
+model SkyItem {
+  id          String @id @default(uuid()) @db.Uuid
+  slug        String @unique
+  name        String
+  description String
+  price       Int
+  /// Path relative to PUBLIC_BASE_URL, e.g. /static/sky/star.png
+  imagePath   String
+  sortOrder   Int
+
+  owners       UserSkyItem[]
+  sessions     SleepSession[]
+  activeByUser User[]        @relation("ActiveSkyItem")
+}
+
+model UserSkyItem {
+  userId      String   @db.Uuid
+  skyItemId   String   @db.Uuid
+  purchasedAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skyItem SkyItem @relation(fields: [skyItemId], references: [id], onDelete: Cascade)
+
+  @@id([userId, skyItemId])
+}
