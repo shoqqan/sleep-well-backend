@@ -1,0 +1,6 @@
+# Caddy obtains and renews the HTTPS certificate automatically.
+# DOMAIN can be a real domain or <server-ip>.sslip.io
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy api:3000
+}
